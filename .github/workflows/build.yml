@@ -1,0 +1,60 @@
+
+name: QALQON APK Builder
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository yuklash
+        uses: actions/checkout@v4
+
+      - name: ZIP arxivni ochish
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir -p qalqon_source
+          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "ZIP fayl topilmadi!"
+            exit 1
+          fi
+          unzip -o "$ZIP" -d qalqon_source
+
+      - name: Java 17 o'rnatish
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle sozlash
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Android loyihani topish
+        run: |
+          PROJECT=$(find qalqon_source -name settings.gradle -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "Android loyiha topilmadi!"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT" >> $GITHUB_ENV
+
+      - name: APK yaratish
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+
+      - name: APK yuklab olish uchun saqlash
+        uses: actions/upload-artifact@v4
+        with:
+          name: QALQON-APK
+          path: qalqon_source/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
